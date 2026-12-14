@@ -1873,7 +1873,11 @@ export class GameUI {
     }
     this.saveOptions();
     this.sound.playUiSelect();
-    this.renderScreen();
+    if (this.modalLayer.querySelector('#options-grid')) {
+      this.updateOptionsDOM();
+    } else {
+      this.renderScreen();
+    }
   }
 
   private handleOptionsKey(code: string, e: KeyboardEvent): void {
@@ -1881,12 +1885,14 @@ export class GameUI {
       e.preventDefault();
       this.optionsIndex = (this.optionsIndex + 7) % 8;
       this.sound.playUiSelect();
-      this.renderScreen();
+      if (this.modalLayer.querySelector('#options-grid')) this.updateOptionsDOM();
+      else this.renderScreen();
     } else if (code === 'ArrowDown' || code === 'KeyS') {
       e.preventDefault();
       this.optionsIndex = (this.optionsIndex + 1) % 8;
       this.sound.playUiSelect();
-      this.renderScreen();
+      if (this.modalLayer.querySelector('#options-grid')) this.updateOptionsDOM();
+      else this.renderScreen();
     } else if (code === 'ArrowLeft' || code === 'KeyA') {
       e.preventDefault();
       this.adjustOption(this.optionsIndex, -1);
@@ -1900,14 +1906,94 @@ export class GameUI {
     }
   }
 
+  private getVolByIdx(idx: number): number {
+    if (idx === 0) return this.options.masterVolume;
+    if (idx === 1) return this.options.musicVolume;
+    if (idx === 2) return this.options.sfxVolume;
+    return this.options.voiceVolume;
+  }
+
+  private setVolByIdx(idx: number, pct: number): void {
+    if (idx === 0) this.options.masterVolume = pct;
+    else if (idx === 1) this.options.musicVolume = pct;
+    else if (idx === 2) this.options.sfxVolume = pct;
+    else this.options.voiceVolume = pct;
+  }
+
+  private updateOptionsDOM(): void {
+    this.modalLayer.querySelectorAll<HTMLElement>('[data-opt-idx]').forEach((row) => {
+      const idx = Number(row.dataset.optIdx);
+      const focused = this.optionsIndex === idx;
+      row.classList.toggle('focused', focused);
+      const cursor = row.querySelector('.opt-cursor');
+      if (cursor) cursor.textContent = focused ? '▶' : '';
+
+      if (idx <= 3) {
+        const val = this.getVolByIdx(idx);
+        const lit = Math.round(val / 10);
+        const valEl = row.querySelector('.opt-val-pill');
+        if (valEl) valEl.textContent = `${val}%`;
+        row.querySelectorAll<HTMLElement>('.seg-cell').forEach((cell, i) => {
+          cell.classList.toggle('on', i < lit);
+        });
+      }
+    });
+
+    const roundsPips = this.modalLayer.querySelectorAll<HTMLElement>('[data-round-pip]');
+    roundsPips.forEach((pip) => {
+      const n = Number(pip.dataset.roundPip);
+      pip.classList.toggle('on', n <= this.options.roundsToWin);
+    });
+    const roundsVal = this.modalLayer.querySelector('#opt-rounds-val');
+    if (roundsVal) {
+      roundsVal.textContent = `${this.options.roundsToWin} ROUND${this.options.roundsToWin > 1 ? 'S' : ''}`;
+    }
+
+    const diffBadge = this.modalLayer.querySelector('#opt-diff-badge');
+    if (diffBadge) {
+      diffBadge.textContent =
+        this.options.difficulty === 'easy'
+          ? 'APPRENTICE'
+          : this.options.difficulty === 'normal'
+          ? 'GRADE 1'
+          : 'SPECIAL GRADE';
+      diffBadge.className = `opt-badge diff-${this.options.difficulty}`;
+    }
+
+    const shakePill = this.modalLayer.querySelector('#opt-shake-pill');
+    if (shakePill) {
+      shakePill.classList.toggle('on', this.options.screenShake);
+      const txt = shakePill.querySelector('.opt-toggle-label');
+      if (txt) txt.textContent = this.options.screenShake ? 'ON' : 'OFF';
+    }
+
+    const dispBadge = this.modalLayer.querySelector('#opt-disp-badge');
+    if (dispBadge) {
+      dispBadge.textContent = this.options.displayMode === 'pixel_fit' ? 'PIXEL FIT' : 'FILL SNAP';
+    }
+
+    const descEl = this.modalLayer.querySelector('#opt-desc-strip');
+    if (descEl) {
+      descEl.textContent = this.getOptionMeta(this.optionsIndex).desc;
+    }
+  }
+
   private renderOptionsScreen(): void {
     const renderVol = (idx: number, title: string, val: number) => {
       const lit = Math.round(val / 10);
+      const focused = this.optionsIndex === idx;
       return `
-        <div class="opt-row ${this.optionsIndex === idx ? 'focused' : ''}" data-opt-idx="${idx}">
-          <div class="opt-row-head"><span>${title}</span><span>${val} %</span></div>
-          <div class="seg-bar">
-            ${Array.from({ length: 10 }, (_, i) => `<div class="seg-cell ${i < lit ? 'on' : ''}"></div>`).join('')}
+        <div class="opt-row ${focused ? 'focused' : ''}" data-opt-idx="${idx}">
+          <div class="opt-row-head">
+            <span class="opt-title-wrap"><span class="opt-cursor">${focused ? '▶' : ''}</span>${title}</span>
+            <div class="opt-vol-controls">
+              <button class="opt-step-btn" data-opt-step="-1" data-step-idx="${idx}" type="button" aria-label="Decrease ${title}">−</button>
+              <span class="opt-val-pill">${val}%</span>
+              <button class="opt-step-btn" data-opt-step="1" data-step-idx="${idx}" type="button" aria-label="Increase ${title}">+</button>
+            </div>
+          </div>
+          <div class="seg-bar" data-seg-idx="${idx}">
+            ${Array.from({ length: 10 }, (_, i) => `<div class="seg-cell ${i < lit ? 'on' : ''}" data-seg-step="${i + 1}"></div>`).join('')}
           </div>
         </div>`;
     };
@@ -1921,14 +2007,18 @@ export class GameUI {
     const dispLabel = this.options.displayMode === 'pixel_fit' ? 'PIXEL FIT' : 'FILL SNAP';
 
     this.modalLayer.innerHTML = `
-      <div class="arcade-backdrop">
-        <div style="text-align:center">
-          <h2 class="two-tone-title" style="font-size:clamp(24px,3.8vw,38px)">OPTIONS</h2>
+      <div class="arcade-backdrop options-backdrop">
+        <div class="options-header">
+          <h2 class="two-tone-title" style="font-size:clamp(24px,3.6vw,38px)">OPTIONS</h2>
+          <div class="options-sub-pill">AUDIO · GAMEPLAY · DISPLAY</div>
         </div>
 
-        <div class="options-grid">
+        <div class="options-grid" id="options-grid">
           <div class="opt-panel sound">
-            <div style="color:var(--panel-gold);font-weight:900;font-size:16px">SOUND</div>
+            <div class="opt-panel-head">
+              <span class="opt-panel-icon">♪</span>
+              <span>SOUND CHANNELS</span>
+            </div>
             ${renderVol(0, 'MASTER VOLUME', this.options.masterVolume)}
             ${renderVol(1, 'MUSIC', this.options.musicVolume)}
             ${renderVol(2, 'SOUND EFFECTS', this.options.sfxVolume)}
@@ -1936,61 +2026,128 @@ export class GameUI {
           </div>
 
           <div class="opt-panel game">
-            <div style="color:var(--panel-cyan);font-weight:900;font-size:16px">GAME</div>
+            <div class="opt-panel-head">
+              <span class="opt-panel-icon">◈</span>
+              <span>MATCH &amp; DISPLAY</span>
+            </div>
+
             <div class="opt-row ${this.optionsIndex === 4 ? 'focused' : ''}" data-opt-idx="4">
               <div class="opt-row-head">
-                <span>ROUNDS TO WIN</span>
-                <span style="color:var(--panel-gold)">${'■ '.repeat(this.options.roundsToWin)}${this.options.roundsToWin} ROUND${this.options.roundsToWin > 1 ? 'S' : ''}</span>
+                <span class="opt-title-wrap"><span class="opt-cursor">${this.optionsIndex === 4 ? '▶' : ''}</span>ROUNDS TO WIN</span>
+                <div class="opt-stepper">
+                  <button class="opt-step-btn" data-opt-step="-1" data-step-idx="4" type="button">◀</button>
+                  <span class="opt-round-pips">
+                    ${[1, 2, 3].map((n) => `<span class="opt-round-orb ${n <= this.options.roundsToWin ? 'on' : ''}" data-round-pip="${n}"></span>`).join('')}
+                  </span>
+                  <span class="opt-val-pill" id="opt-rounds-val">${this.options.roundsToWin} ROUND${this.options.roundsToWin > 1 ? 'S' : ''}</span>
+                  <button class="opt-step-btn" data-opt-step="1" data-step-idx="4" type="button">▶</button>
+                </div>
               </div>
             </div>
+
             <div class="opt-row ${this.optionsIndex === 5 ? 'focused' : ''}" data-opt-idx="5">
-              <div class="opt-row-head"><span>ARCADE DIFFICULTY</span><span>${diffLabel}</span></div>
+              <div class="opt-row-head">
+                <span class="opt-title-wrap"><span class="opt-cursor">${this.optionsIndex === 5 ? '▶' : ''}</span>ARCADE DIFFICULTY</span>
+                <div class="opt-stepper">
+                  <button class="opt-step-btn" data-opt-step="-1" data-step-idx="5" type="button">◀</button>
+                  <span class="opt-badge diff-${this.options.difficulty}" id="opt-diff-badge">${diffLabel}</span>
+                  <button class="opt-step-btn" data-opt-step="1" data-step-idx="5" type="button">▶</button>
+                </div>
+              </div>
             </div>
+
             <div class="opt-row ${this.optionsIndex === 6 ? 'focused' : ''}" data-opt-idx="6">
-              <div class="opt-row-head"><span>SCREEN SHAKE</span><span style="color:${this.options.screenShake ? '#3be38e' : '#ff543d'}">${this.options.screenShake ? 'YES' : 'NO'}</span></div>
+              <div class="opt-row-head">
+                <span class="opt-title-wrap"><span class="opt-cursor">${this.optionsIndex === 6 ? '▶' : ''}</span>SCREEN SHAKE</span>
+                <button class="opt-toggle-pill ${this.options.screenShake ? 'on' : ''}" id="opt-shake-pill" type="button">
+                  <span class="opt-toggle-knob"></span>
+                  <span class="opt-toggle-label">${this.options.screenShake ? 'ON' : 'OFF'}</span>
+                </button>
+              </div>
             </div>
+
             <div class="opt-row ${this.optionsIndex === 7 ? 'focused' : ''}" data-opt-idx="7">
-              <div class="opt-row-head"><span>DISPLAY</span><span>${dispLabel}</span></div>
+              <div class="opt-row-head">
+                <span class="opt-title-wrap"><span class="opt-cursor">${this.optionsIndex === 7 ? '▶' : ''}</span>DISPLAY MODE</span>
+                <div class="opt-stepper">
+                  <button class="opt-step-btn" data-opt-step="-1" data-step-idx="7" type="button">◀</button>
+                  <span class="opt-badge disp" id="opt-disp-badge">${dispLabel}</span>
+                  <button class="opt-step-btn" data-opt-step="1" data-step-idx="7" type="button">▶</button>
+                </div>
+              </div>
             </div>
           </div>
         </div>
 
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
-          <button class="pixel-btn" id="btn-opt-defaults" type="button">DEFAULTS</button>
-          <button class="pixel-btn primary" id="btn-opt-back" type="button">BACK</button>
+        <div class="options-actions-bar">
+          <button class="pixel-btn" id="btn-opt-defaults" type="button">↺ RESET DEFAULTS</button>
+          <button class="pixel-btn primary" id="btn-opt-back" type="button">BACK TO MENU</button>
         </div>
 
-        <div class="desc-strip">${this.getOptionMeta(this.optionsIndex).desc}</div>
-        <div class="footer-legend">WS / ↑↓ : CHOOSE · AD / ←→ : ADJUST · CLICK ROW : CYCLE · ESC : BACK</div>
+        <div class="desc-strip options-desc" id="opt-desc-strip">${this.getOptionMeta(this.optionsIndex).desc}</div>
+        <div class="footer-legend">WS / ↑↓ : CHOOSE · AD / ←→ : ADJUST · CLICK BARS OR ARROWS · ESC : BACK</div>
       </div>
     `;
 
     this.modalLayer.querySelectorAll<HTMLElement>('[data-opt-idx]').forEach((row) => {
       const idx = Number(row.dataset.optIdx);
+      row.addEventListener('mouseenter', () => {
+        if (this.optionsIndex !== idx) {
+          this.optionsIndex = idx;
+          this.updateOptionsDOM();
+        }
+      });
       row.addEventListener('click', (ev) => {
+        const target = ev.target as HTMLElement;
+        if (target.closest('[data-opt-step]') || target.closest('#opt-shake-pill')) return;
         this.optionsIndex = idx;
         if (idx <= 3) {
-          const rect = row.getBoundingClientRect();
-          const ratio = (ev.clientX - rect.left) / rect.width;
-          const pct = Math.max(0, Math.min(100, Math.round(ratio * 10) * 10));
-          if (idx === 0) this.options.masterVolume = pct;
-          if (idx === 1) this.options.musicVolume = pct;
-          if (idx === 2) this.options.sfxVolume = pct;
-          if (idx === 3) this.options.voiceVolume = pct;
-          this.saveOptions();
-          this.sound.playUiSelect();
-          this.renderScreen();
+          const segCell = target.closest<HTMLElement>('[data-seg-step]');
+          if (segCell) {
+            const pct = Math.max(0, Math.min(100, Number(segCell.dataset.segStep) * 10));
+            this.setVolByIdx(idx, pct);
+            this.saveOptions();
+            this.sound.playUiSelect();
+            this.updateOptionsDOM();
+            return;
+          }
+          const bar = row.querySelector('.seg-bar');
+          if (bar) {
+            const rect = bar.getBoundingClientRect();
+            const ratio = (ev.clientX - rect.left) / rect.width;
+            const pct = Math.max(0, Math.min(100, Math.round(ratio * 10) * 10));
+            this.setVolByIdx(idx, pct);
+            this.saveOptions();
+            this.sound.playUiSelect();
+            this.updateOptionsDOM();
+          }
         } else {
           this.adjustOption(idx, 1);
         }
       });
     });
 
+    this.modalLayer.querySelectorAll<HTMLButtonElement>('[data-opt-step]').forEach((btn) => {
+      btn.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        const idx = Number(btn.dataset.stepIdx);
+        const dir = Number(btn.dataset.optStep) as -1 | 1;
+        this.optionsIndex = idx;
+        this.adjustOption(idx, dir);
+      });
+    });
+
+    this.modalLayer.querySelector('#opt-shake-pill')?.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      this.optionsIndex = 6;
+      this.adjustOption(6, 1);
+    });
+
     this.modalLayer.querySelector('#btn-opt-defaults')!.addEventListener('click', () => {
       this.options = { ...DEFAULT_OPTIONS };
       this.saveOptions();
       this.sound.playUiConfirm();
-      this.renderScreen();
+      this.updateOptionsDOM();
     });
 
     this.modalLayer.querySelector('#btn-opt-back')!.addEventListener('click', () => {
