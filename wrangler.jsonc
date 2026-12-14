@@ -1,8 +1,8 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "cursed-pixel-arena",
+  "name": "jujutsu-pixel-arena",
   "main": "worker/src/index.ts",
-  "compatibility_date": "2026-12-15",
+  "compatibility_date": "2026-12-14",
   "assets": {
     "directory": "./dist",
     "binding": "ASSETS"
