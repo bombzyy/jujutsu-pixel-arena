@@ -1,0 +1,58 @@
+{
+  "version": 2,
+  "viewport": {
+    "width": 1280,
+    "height": 720
+  },
+  "nodes": [
+    {
+      "id": "858362fa-386c-4e7c-b703-317ac5f5462c",
+      "type": "model-3d",
+      "position": {
+        "x": 360,
+        "y": 380
+      },
+      "data": {
+        "model": {
+          "provider": "cloud-hyper3d",
+          "id": "Gen-2.5-Medium"
+        },
+        "params": {
+          "targetPolycount": 4000,
+          "texture": true,
+          "pbr": true
+        },
+        "images": [
+          {
+            "type": "library",
+            "assetId": "6c104915-1b46-4459-b7d9-09e0ad487ac5"
+          }
+        ]
+      }
+    },
+    {
+      "id": "d7eb48a2-f9e5-44b7-a46d-246874898a03",
+      "type": "animate-3d",
+      "position": {
+        "x": -130,
+        "y": 370
+      },
+      "data": {
+        "params": {
+          "heightMeters": 1.7
+        },
+        "actionIds": [
+          0,
+          30,
+          16,
+          466,
+          4,
+          178,
+          8
+        ]
+      }
+    }
+  ],
+  "edges": [],
+  "id": "a3b3d86f-ebdb-48a0-b628-00394dbca257"
+}
