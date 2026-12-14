@@ -740,6 +740,7 @@ export class GameUI {
         <canvas class="title-fx-canvas" id="title-fx-canvas"></canvas>
         <div class="title-prompt-wrap">
           <div class="title-prompt-badge">▶ PRESS ENTER ◀</div>
+          <div class="title-credit">MADE BY BOMBZYY</div>
         </div>
       </div>
     `;
