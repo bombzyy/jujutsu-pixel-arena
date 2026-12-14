@@ -143,7 +143,7 @@ export class OnlineClient {
     try {
       socket = new WebSocket(url);
     } catch {
-      this.state.statusText = 'CLOUDFLARE WORKER URL UNREACHABLE';
+      this.state.statusText = 'CONNECTION FAILED — TRY AGAIN';
       this.emitLobby();
       this.handlers.onError?.('WebSocket creation failed');
       return;
@@ -218,9 +218,9 @@ export class OnlineClient {
     socket.addEventListener('error', () => {
       if (this.ws !== socket) return;
       this.state.connected = false;
-      this.state.statusText = 'NO CLOUDFLARE WORKER DETECTED ON THIS HOST';
+      this.state.statusText = 'ONLINE SERVER UNREACHABLE';
       this.emitLobby();
-      this.handlers.onError?.('Worker WebSocket unreachable');
+      this.handlers.onError?.('WebSocket unreachable');
     });
 
     socket.addEventListener('close', () => {

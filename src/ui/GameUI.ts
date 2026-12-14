@@ -10,9 +10,7 @@ import { FighterSelectFX } from './FighterSelectFX';
 import {
   OnlineClient,
   fetchOnlineStats,
-  getSavedWorkerUrl,
   requestQuickMatch,
-  setSavedWorkerUrl,
 } from '../game/net/OnlineClient';
 import {
   CharacterId,
@@ -71,7 +69,7 @@ interface MenuEntry {
 }
 
 const MAIN_MENU_ITEMS: MenuEntry[] = [
-  { id: 'online', label: 'PLAY ONLINE', desc: 'CREATE OR JOIN A ROOM WITH A CODE, OR QUICK MATCH VIA CLOUDFLARE DURABLE OBJECTS.' },
+  { id: 'online', label: 'PLAY ONLINE', desc: 'CREATE OR JOIN A ROOM WITH A CODE, OR FIND A 1V1 QUICK MATCH.' },
   { id: 'arcade', label: 'ARCADE', desc: 'BATTLE A LADDER OF SORCERERS WITH RISING CURSED INTENSITY.' },
   { id: 'versus_cpu', label: 'VERSUS COMPUTER', desc: 'CUSTOM 1V1 DUEL AGAINST THE REACTIVE CPU SORCERER.' },
   { id: 'local_versus', label: 'LOCAL VERSUS', desc: '2-PLAYER SHARED KEYBOARD DUEL ON ONE SCREEN.' },
@@ -109,7 +107,6 @@ export class GameUI {
   private onlineStats: { online: number; inQueue: number } | null = null;
   private onlineReady = false;
   private onlineQuickSearching = false;
-  private onlineWorkerUrlDraft = getSavedWorkerUrl();
   private onlineSeed?: number;
   private onlineSlot?: 0 | 1;
 
@@ -946,8 +943,12 @@ export class GameUI {
     this.modalLayer.innerHTML = `
       <div class="arcade-backdrop online-backdrop">
         <div class="online-header">
-          <h2 class="two-tone-title" style="font-size:clamp(22px,3.4vw,34px)">ONLINE ARENA · CLOUDFLARE DO</h2>
-          <div class="online-status-bar">${st.statusText}</div>
+          <h2 class="two-tone-title" style="font-size:clamp(22px,3.4vw,34px)">ONLINE ARENA</h2>
+          ${
+            st.connected || (st.statusText && st.statusText !== 'DISCONNECTED')
+              ? `<div class="online-status-bar">${st.statusText}</div>`
+              : ''
+          }
         </div>
 
         ${
@@ -968,14 +969,6 @@ export class GameUI {
                 ${this.onlineQuickSearching ? 'SEARCHING MATCHMAKER...' : '⚡ QUICK MATCH (AUTO 1V1)'}
               </button>
               <button class="pixel-btn" id="btn-go-local" type="button">LOCAL 2P INSTEAD</button>
-            </div>
-
-            <div class="online-worker-box">
-              <label for="worker-url-in">WORKER URL (OPTIONAL FOR PREVIEW — LEAVE BLANK WHEN HOSTED ON CLOUDFLARE)</label>
-              <div class="online-worker-row">
-                <input id="worker-url-in" class="online-input small" value="${this.onlineWorkerUrlDraft}" placeholder="https://jujutsu-pixel-arena.<subdomain>.workers.dev" />
-                <button class="pixel-btn" id="btn-save-worker" type="button">SAVE URL</button>
-              </div>
             </div>
 
             <div class="result-actions">
@@ -1021,7 +1014,7 @@ export class GameUI {
         `
         }
 
-        <div class="footer-legend">ESC / BACK : RETURN TO MAIN MENU · REAL-TIME DURABLE OBJECTS WEBSOCKET SYNC</div>
+        <div class="footer-legend">ESC / BACK : RETURN TO MAIN MENU · 1V1 ONLINE DUEL</div>
       </div>
     `;
 
@@ -1054,24 +1047,13 @@ export class GameUI {
           this.onlineClient.connect(match.roomCode, this.selectedP1);
         } else {
           this.renderOnlineLobby();
-          const bar = this.modalLayer.querySelector('.online-status-bar');
-          if (bar) {
-            bar.textContent = 'MATCHMAKER UNREACHABLE — RUN wrangler dev OR SET WORKER URL';
+          const header = this.modalLayer.querySelector('.online-header');
+          if (header && !header.querySelector('.online-status-bar')) {
+            const bar = document.createElement('div');
+            bar.className = 'online-status-bar';
+            bar.textContent = 'MATCHMAKER UNAVAILABLE RIGHT NOW — TRY AGAIN OR PLAY LOCAL 2P';
+            header.appendChild(bar);
           }
-        }
-      });
-      const workerIn = this.modalLayer.querySelector('#worker-url-in') as HTMLInputElement;
-      workerIn.addEventListener('input', () => {
-        this.onlineWorkerUrlDraft = workerIn.value;
-      });
-      this.modalLayer.querySelector('#btn-save-worker')!.addEventListener('click', () => {
-        setSavedWorkerUrl(this.onlineWorkerUrlDraft);
-        this.sound.playUiConfirm();
-        const bar = this.modalLayer.querySelector('.online-status-bar');
-        if (bar) {
-          bar.textContent = this.onlineWorkerUrlDraft.trim()
-            ? `SAVED WORKER: ${this.onlineWorkerUrlDraft.trim()}`
-            : 'USING SAME-ORIGIN CLOUDFLARE WORKER';
         }
       });
       this.modalLayer.querySelector('#btn-go-local')!.addEventListener('click', () => {
